@@ -1,4 +1,7 @@
 const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:3000' : '';
+const IS_GITHUB_PAGES = window.location.hostname.endsWith('.github.io');
+const LOCAL_CLICKS_KEY = 'lisoneqq_local_clicks';
+
 const FALLBACK_THUMB =
   'data:image/svg+xml;charset=UTF-8,' +
   encodeURIComponent(
@@ -18,6 +21,8 @@ const state = {
   source: 'all',
   sort: 'newest',
   games: [],
+  staticMode: IS_GITHUB_PAGES,
+  staticCatalog: null,
 };
 
 const els = {
@@ -78,7 +83,84 @@ function showToast(message, type = 'success') {
   }, 3400);
 }
 
+function getLocalClicksMap() {
+  try {
+    const raw = localStorage.getItem(LOCAL_CLICKS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalClicksMap(map) {
+  try {
+    localStorage.setItem(LOCAL_CLICKS_KEY, JSON.stringify(map));
+  } catch {
+    // localStorage kapalıysa sessiz geç
+  }
+}
+
+async function ensureStaticCatalog() {
+  if (Array.isArray(state.staticCatalog)) {
+    return state.staticCatalog;
+  }
+  const res = await fetch('games.json');
+  if (!res.ok) {
+    throw new Error('Statik oyun verisi (games.json) yüklenemedi.');
+  }
+  const data = await res.json();
+  const localClicks = getLocalClicksMap();
+  state.staticCatalog = (Array.isArray(data.games) ? data.games : []).map((g) => ({
+    ...g,
+    clicks: (Number(g.clicks) || 0) + (Number(localClicks[g.id]) || 0),
+  }));
+  return state.staticCatalog;
+}
+
+function updateStaticStats() {
+  if (!Array.isArray(state.staticCatalog)) return;
+  const approved = state.staticCatalog.length;
+  const aiMade = state.staticCatalog.filter((g) => g.is_ai_made).length;
+  const totalClicks = state.staticCatalog.reduce((sum, g) => sum + (Number(g.clicks) || 0), 0);
+  els.statApproved.textContent = approved;
+  els.statAi.textContent = aiMade;
+  els.statClicks.textContent = totalClicks;
+}
+
+function filterStaticCatalog(catalog) {
+  const q = state.search.trim().toLowerCase();
+  const filtered = catalog.filter((g) => {
+    if (state.category && state.category !== 'Tümü' && g.category !== state.category) {
+      return false;
+    }
+    if (state.source === 'ai' && !g.is_ai_made) return false;
+    if (state.source === 'human' && g.is_ai_made) return false;
+    if (q) {
+      const hay = `${g.title || ''} ${g.description || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (state.sort === 'popular') {
+    filtered.sort((a, b) => (b.clicks || 0) - (a.clicks || 0) || (b.id || 0) - (a.id || 0));
+  } else {
+    filtered.sort((a, b) => (b.id || 0) - (a.id || 0));
+  }
+  return filtered;
+}
+
 async function fetchStats() {
+  if (state.staticMode) {
+    try {
+      await ensureStaticCatalog();
+      updateStaticStats();
+    } catch {
+      // Sessiz geç
+    }
+    return;
+  }
+
   try {
     const res = await fetch(`${API_BASE}/api/games/stats`);
     if (!res.ok) return;
@@ -92,36 +174,58 @@ async function fetchStats() {
 }
 
 async function fetchGames() {
-  const params = new URLSearchParams({
-    status: 'approved',
-    source: state.source,
-    sort: state.sort,
-  });
+  if (!state.staticMode) {
+    const params = new URLSearchParams({
+      status: 'approved',
+      source: state.source,
+      sort: state.sort,
+    });
 
-  if (state.search.trim()) {
-    params.set('search', state.search.trim());
-  }
-  if (state.category && state.category !== 'Tümü') {
-    params.set('category', state.category);
+    if (state.search.trim()) {
+      params.set('search', state.search.trim());
+    }
+    if (state.category && state.category !== 'Tümü') {
+      params.set('category', state.category);
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/games?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        state.games = Array.isArray(data.games) ? data.games : [];
+        renderGames();
+        return;
+      }
+      if (res.status === 404) {
+        state.staticMode = true;
+      } else {
+        throw new Error('Oyun listesi alınamadı.');
+      }
+    } catch (err) {
+      if (window.location.protocol !== 'file:') {
+        state.staticMode = true;
+      } else {
+        els.grid.innerHTML = `
+          <div class="state-box">
+            <h3>Bağlantı Hatası</h3>
+            <p>${escapeHtml(err.message)} Sayfayı doğrudan dosyadan açtınız. Terminalde <code>npm.cmd start</code> çalıştırıp tarayıcıda <strong>http://localhost:3000</strong> adresini açın.</p>
+          </div>
+        `;
+        return;
+      }
+    }
   }
 
   try {
-    const res = await fetch(`${API_BASE}/api/games?${params.toString()}`);
-    if (!res.ok) {
-      throw new Error('Oyun listesi alınamadı.');
-    }
-    const data = await res.json();
-    state.games = Array.isArray(data.games) ? data.games : [];
+    const catalog = await ensureStaticCatalog();
+    updateStaticStats();
+    state.games = filterStaticCatalog(catalog);
     renderGames();
   } catch (err) {
-    const hint =
-      window.location.protocol === 'file:'
-        ? 'Sayfayı doğrudan dosyadan açtınız. Terminalde <code>npm.cmd start</code> çalıştırıp (XAMPP MySQL açıkken) tarayıcıda <strong>http://localhost:3000</strong> adresini açın.'
-        : 'Backend (<code>npm.cmd start</code>) ve XAMPP MySQL servisinin çalıştığından emin olun.';
     els.grid.innerHTML = `
       <div class="state-box">
         <h3>Bağlantı Hatası</h3>
-        <p>${escapeHtml(err.message)} ${hint}</p>
+        <p>${escapeHtml(err.message)} Backend (<code>npm.cmd start</code>) ve MySQL servisinin çalıştığından emin olun.</p>
       </div>
     `;
   }
@@ -199,6 +303,19 @@ function renderGames() {
 }
 
 async function registerClick(gameId) {
+  if (state.staticMode) {
+    const map = getLocalClicksMap();
+    map[gameId] = (Number(map[gameId]) || 0) + 1;
+    saveLocalClicksMap(map);
+
+    const target = (state.staticCatalog || []).find((g) => g.id === gameId);
+    const newClicks = target ? (target.clicks = (Number(target.clicks) || 0) + 1) : null;
+    const badge = document.querySelector(`[data-click-count="${gameId}"]`);
+    if (badge && newClicks !== null) badge.textContent = `▶ ${newClicks}`;
+    updateStaticStats();
+    return newClicks;
+  }
+
   try {
     const res = await fetch(`${API_BASE}/api/games/${gameId}/click`, { method: 'POST' });
     if (!res.ok) return null;
@@ -356,6 +473,30 @@ els.submitForm.addEventListener('submit', async (e) => {
     allow_embed: document.getElementById('fAllowEmbed').checked,
     is_mobile_friendly: document.getElementById('fMobile').checked,
   };
+
+  if (state.staticMode) {
+    const issueTitle = encodeURIComponent(`[Oyun Önerisi] ${payload.title}`);
+    const issueBody = encodeURIComponent(
+      `**Oyun Adı:** ${payload.title}\n` +
+        `**Kategori:** ${payload.category}\n` +
+        `**Canlı Link:** ${payload.game_url}\n` +
+        `**GitHub:** ${payload.github_url || '-'}\n` +
+        `**Kapak Görseli:** ${payload.thumbnail_url || '-'}\n` +
+        `**AI Yapımı:** ${payload.is_ai_made ? 'Evet' : 'Hayır'}\n` +
+        `**Iframe İzni:** ${payload.allow_embed ? 'Evet' : 'Hayır'}\n` +
+        `**Mobil Uyumlu:** ${payload.is_mobile_friendly ? 'Evet' : 'Hayır'}\n\n` +
+        `**Açıklama:**\n${payload.description}`
+    );
+    window.open(
+      `https://github.com/Lisoneqq/lisoneqq-game-portal/issues/new?title=${issueTitle}&body=${issueBody}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+    els.submitForm.reset();
+    closeSubmitModal();
+    showToast('Statik modda öneriniz GitHub Issue sayfasında hazırlandı.', 'success');
+    return;
+  }
 
   els.submitFormBtn.disabled = true;
   els.submitFormBtn.textContent = 'Gönderiliyor...';

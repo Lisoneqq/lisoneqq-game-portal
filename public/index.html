@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lisoneqq Game Portal — Three.js Oyun Dizini</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-cube" aria-hidden="true">3D</span>
+        <span>
+          Lisoneqq Game Portal
+          <span class="brand-sub">Three.js &amp; WebGL Oyun Dizini</span>
+        </span>
+      </a>
+      <div class="nav-actions">
+        <button id="openSubmitBtn" class="btn btn-primary" type="button">+ Oyun Öner</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="hero-eyebrow">⚡ Tarayıcıda Anında Oyna</span>
+        <h1>Lisoneqq Game Portal</h1>
+        <p>
+          İnternetteki en iyi insan yapımı ve yapay zeka destekli Three.js / WebGL oyunlarını
+          tek bir yerde keşfedin, filtreleyin ve doğrudan tarayıcınızda oynayın.
+        </p>
+      </div>
+      <div class="stats-strip" aria-label="Portal istatistikleri">
+        <div class="stat-card">
+          <div class="stat-value" id="statApproved">-</div>
+          <div class="stat-label">Yayında</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statAi">-</div>
+          <div class="stat-label">AI Yapımı</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statClicks">-</div>
+          <div class="stat-label">Oynanma</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls-panel" aria-label="Arama ve filtreleme">
+      <div class="controls-top">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Oyun adı veya açıklamasında ara..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="segmented" role="group" aria-label="Kaynak filtresi">
+          <button type="button" class="source-btn active" data-source="all">Tümü</button>
+          <button type="button" class="source-btn" data-source="ai">Sadece AI Yapımı</button>
+          <button type="button" class="source-btn" data-source="human">İnsan Yapımı</button>
+        </div>
+
+        <select id="sortSelect" class="sort-select" aria-label="Sıralama">
+          <option value="newest">Sırala: En Yeni</option>
+          <option value="popular">Sırala: En Çok Oynanan</option>
+        </select>
+      </div>
+
+      <div class="category-bar" id="categoryBar" role="group" aria-label="Kategori filtresi">
+        <button type="button" class="chip active" data-category="Tümü">Tümü</button>
+        <button type="button" class="chip" data-category="Aksiyon">Aksiyon</button>
+        <button type="button" class="chip" data-category="Yarış">Yarış</button>
+        <button type="button" class="chip" data-category="Bulmaca">Bulmaca</button>
+        <button type="button" class="chip" data-category="Simülasyon">Simülasyon</button>
+        <button type="button" class="chip" data-category="Deneysel">Deneysel</button>
+      </div>
+    </section>
+
+    <section class="games-grid" id="gamesGrid" aria-live="polite">
+      <div class="state-box">Oyunlar yükleniyor...</div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Lisoneqq Game Portal — Three.js &amp; WebGL Oyun Dizini
+    </div>
+  </footer>
+
+  <!-- Embed Oyun Oynatma Modalı -->
+  <div class="modal-overlay" id="playModal" hidden role="dialog" aria-modal="true" aria-labelledby="playModalTitle">
+    <div class="modal modal-play" id="playModalContainer">
+      <div class="modal-header">
+        <h2 class="modal-title" id="playModalTitle">Oyun</h2>
+        <div class="modal-header-actions">
+          <a id="playExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+            Yeni Sekmede Aç ↗
+          </a>
+          <button id="fullscreenBtn" type="button" class="btn btn-secondary btn-sm">Tam Ekran ⛶</button>
+          <button id="closePlayModal" type="button" class="btn btn-danger btn-sm">Kapat ✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <iframe
+          id="playIframe"
+          class="play-iframe"
+          src="about:blank"
+          title="Three.js Oyun Çerçevesi"
+          allow="fullscreen; gamepad; accelerometer; gyroscope; autoplay"
+          sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms"
+          referrerpolicy="no-referrer"
+        ></iframe>
+        <div class="play-hint">
+          <span>Eğer oyun güvenlik (X-Frame-Options) nedeniyle burada görünmüyorsa sağ üstten <strong>Yeni Sekmede Aç</strong> butonunu kullanın.</span>
+          <span id="playModalClicks"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Oyun Öner / Ekle Modalı -->
+  <div class="modal-overlay" id="submitModal" hidden role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="submitModalTitle">Yeni Three.js Oyunu Öner</h2>
+        <button id="closeSubmitModal" type="button" class="btn btn-secondary btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="submitForm">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="fTitle">Oyun Adı *</label>
+              <input id="fTitle" name="title" type="text" maxlength="150" required placeholder="Örn: Starlight Drift 3D" />
+            </div>
+
+            <div class="form-group full">
+              <label for="fDesc">Kısa Açıklama *</label>
+              <textarea id="fDesc" name="description" rows="3" minlength="10" required placeholder="Oyunun türü, mekaniği ve dikkat çeken özellikleri..."></textarea>
+            </div>
+
+            <div class="form-group full">
+              <label for="fGameUrl">Oyun Canlı Linki (URL) *</label>
+              <input id="fGameUrl" name="game_url" type="url" required placeholder="https://ornek-oyun.com/" />
+            </div>
+
+            <div class="form-group">
+              <label for="fGithubUrl">GitHub Kaynak Kodu (Opsiyonel)</label>
+              <input id="fGithubUrl" name="github_url" type="url" placeholder="https://github.com/kullanici/repo" />
+            </div>
+
+            <div class="form-group">
+              <label for="fCategory">Kategori *</label>
+              <select id="fCategory" name="category">
+                <option value="Aksiyon">Aksiyon</option>
+                <option value="Yarış">Yarış</option>
+                <option value="Bulmaca">Bulmaca</option>
+                <option value="Simülasyon">Simülasyon</option>
+                <option value="Deneysel" selected>Deneysel</option>
+              </select>
+            </div>
+
+            <div class="form-group full">
+              <label for="fThumbUrl">Kapak Görseli URL (Opsiyonel)</label>
+              <input id="fThumbUrl" name="thumbnail_url" type="url" placeholder="https://.../kapak.jpg" />
+            </div>
+
+            <div class="form-group full">
+              <div class="checkbox-row">
+                <label class="checkbox-label">
+                  <input id="fIsAi" name="is_ai_made" type="checkbox" />
+                  AI Yapımı
+                </label>
+                <label class="checkbox-label">
+                  <input id="fAllowEmbed" name="allow_embed" type="checkbox" />
+                  Iframe ile gömülebilir
+                </label>
+                <label class="checkbox-label">
+                  <input id="fMobile" name="is_mobile_friendly" type="checkbox" />
+                  Mobil uyumlu
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <button type="button" id="cancelSubmitBtn" class="btn btn-secondary">Vazgeç</button>
+            <button type="submit" id="submitFormBtn" class="btn btn-primary">İncelemeye Gönder</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

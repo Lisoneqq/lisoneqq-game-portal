@@ -1,0 +1,23 @@
+{
+  "name": "threejs-game-portal",
+  "version": "1.0.0",
+  "description": "Three.js ile geliştirilmiş web oyunlarını listeleyen modern oyun dizini ve portalı",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:init": "node scripts/init-db.js",
+    "sync:github": "node scripts/sync-github.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "mysql2": "^3.12.0"
+  }
+}

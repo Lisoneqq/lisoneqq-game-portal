@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Paneli — Lisoneqq Game Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="admin.html" class="brand">
+        <span class="brand-cube" aria-hidden="true">ADM</span>
+        <span>
+          Admin Paneli
+          <span class="brand-sub">Lisoneqq Game Portal · Moderasyon</span>
+        </span>
+      </a>
+      <div class="nav-actions">
+        <button id="refreshBtn" type="button" class="btn btn-secondary">↻ Yenile</button>
+        <a href="index.html" class="btn btn-primary">← Portala Dön</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="hero-eyebrow">🛡️ İçerik Moderasyonu</span>
+        <h1>Bekleyen Taslakları Yönet</h1>
+        <p>
+          Kullanıcı formundan gelen önerileri ve <code>sync:github</code> scriptiyle düşen
+          taslakları inceleyin; düzenleyip tek tıkla onaylayın veya silin.
+        </p>
+      </div>
+      <div class="stats-strip">
+        <div class="stat-card">
+          <div class="stat-value" id="statPending">-</div>
+          <div class="stat-label">Bekleyen</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statApproved">-</div>
+          <div class="stat-label">Yayında</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statClicks">-</div>
+          <div class="stat-label">Toplam Tık</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="admin-toolbar">
+      <div class="nav-actions">
+        <div class="segmented" role="tablist" aria-label="Liste sekmesi">
+          <button type="button" class="tab-btn active" data-status="pending">
+            Bekleyen Taslaklar
+          </button>
+          <button type="button" class="tab-btn" data-status="approved">
+            Yayındaki Oyunlar
+          </button>
+        </div>
+        <button id="approveAllBtn" type="button" class="btn btn-success btn-sm" hidden>
+          ✓ Toplu Onayla
+        </button>
+      </div>
+
+      <div class="admin-key-box">
+        <input
+          id="adminKeyInput"
+          type="password"
+          placeholder="Admin Key (.env)"
+          autocomplete="off"
+        />
+        <button id="saveKeyBtn" type="button" class="btn btn-secondary btn-sm">Kaydet</button>
+      </div>
+    </section>
+
+    <section class="admin-list" id="adminList" aria-live="polite">
+      <div class="state-box">Kayıtlar yükleniyor...</div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
